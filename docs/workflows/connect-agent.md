@@ -3,7 +3,7 @@ title: Connect an agent
 type: workflow
 status: draft
 created: 2026-12-26
-updated: 2026-12-26
+updated: 2026-12-27
 description: "How a member connects their own AI agent to Onda with a pairing code, and how they disconnect it."
 audience: [learner, admin]
 shipped: true
@@ -32,7 +32,9 @@ Let an AI agent that the member runs outside Onda [act as that member](../featur
 5. The member recognizes the machine and confirms. They can then close the page.
 6. The tool receives its access and names the member.
 
-To disconnect, the member asks the agent to sign the tool out. Onda also [disconnects an unused tool](../features/agent-access.md#acting-as-a-member).
+To connect [another installation](../features/agent-access.md#several-installations), the member repeats the flow with its address.
+
+To disconnect, the member asks the agent to sign the tool out. With several installations, they say which one. Onda also [disconnects an unused tool](../features/agent-access.md#acting-as-a-member).
 
 ## Sequence
 

@@ -10,7 +10,7 @@ import { deviceName } from './device.ts'
 import { CliError, exitCodes, invalid, unreachable, usage } from './errors.ts'
 import { readInput } from './input.ts'
 import { installSkill } from './skill.ts'
-import { drop, read, store, update, type Entry, type Pending, type Session } from './store.ts'
+import { drop, read, signOut, store, update, type Entry, type Pending, type Session } from './store.ts'
 import { sendFile, type Upload } from './upload.ts'
 
 export type Context = {
@@ -383,18 +383,16 @@ async function collectSession(address: string, pending: Pending, wait: number): 
   }
 }
 
-/** Removes a stored address that has neither a sign-in nor a live code. */
-function removeSignedOut(address: string) {
-  return update((entries) => {
-    const entry = entries[address]
-    if (!entry || entry.session || Date.parse(entry.pending?.expiresAt ?? '') > Date.now()) return false
-    return delete entries[address]
-  })
-}
-
 async function sessionEnd({ command, options }: Context): Promise<Outcome> {
   const named = options.at && normaliseAddress(options.at)
-  if (named && (await removeSignedOut(named))) {
+  const removed =
+    named &&
+    (await update((entries) => {
+      if (!entries[named] || entries[named].session) return false
+      signOut(entries, named)
+      return !entries[named]
+    }))
+  if (removed) {
     await forgetUploads(named)
     return { value: { status: 'signed_out', address: named } }
   }
@@ -409,7 +407,7 @@ async function sessionEnd({ command, options }: Context): Promise<Outcome> {
       message: `The sign-in is removed from this machine, but ${address} could not be told. ${error.message}`,
     })
   } finally {
-    await update((entries) => drop(entries, address, 'session'))
+    await update((entries) => signOut(entries, address))
     await forgetUploads(address)
   }
   return { value: { status: 'signed_out', address } }

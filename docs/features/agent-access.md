@@ -3,7 +3,7 @@ title: Agent access
 type: feature
 status: draft
 created: 2026-12-26
-updated: 2026-12-26
+updated: 2026-12-27
 description: "How a member lets an AI agent that they run outside Onda work in Onda for them, and what that agent may do."
 audience: [learner, admin]
 shipped: true
@@ -38,7 +38,7 @@ A member can connect an AI agent that they run outside Onda. The agent then work
 
 - The tool can be connected to several installations at the same time, with one account on each.
 - The tool lists its connections: each address, the member's name there and whether the connection works.
-- There is no current installation. With several connections, the tool refuses a task that does not name one.
+- There is no current installation. With several addresses in the list, the tool refuses a task that does not name one.
 - The agent asks its member which installation to use when they did not say.
 - A connection that ended stays in the list as signed out, until the member connects again or signs out of it.
 - Signing out covers one installation and takes it off the list. The other connections stay.

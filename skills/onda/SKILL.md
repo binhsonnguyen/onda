@@ -34,7 +34,7 @@ Then keep to that installation until the person names another:
 - An id belongs to one installation. Never use it on another.
 - When the installation is `unreachable` or shows another error, tell the person. Never turn to another one instead.
 
-When `onda commands session` does not list `session list`, run `onda session show`. It names the one connection. It exits with 2 when there is none, and `next` can then hold the address of an earlier try. When there are several, its `message` holds their addresses.
+When `onda commands session` does not list `session list`, run `onda session show`. It names the one connection. It exits with 2 when there is none, and `next` can then hold the address of an earlier try. A `next` of `onda connect finish` means that this address is `waiting`. When there are several, its `message` holds their addresses.
 
 ## Connect
 

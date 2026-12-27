@@ -1,9 +1,22 @@
 # Changelog
 
-## Unreleased
+## 0.15.0
 
 - `onda session list` names every installation that the command-line tool is connected to, with the member and the status of each.
 - An agent asks which installation to use when its member is connected to several and named none.
+- A connection that ended stays in that list as signed out. `onda session end --at <address>` removes it.
+- With several addresses in the list, a command without `--at` is refused.
+
+### Upgrade notes
+
+The server does not change. No migration and no setting is new. The tool of this release also works with an installation of 0.13.0 or later.
+
+Members update the tool and the skill on their own computers. The [guide of the tool](https://github.com/onda-learn/onda/blob/v0.15.0/cli/README.md#update) holds the commands.
+
+### Tested with
+
+- Supabase CLI 3.7.0
+- Postgres 17
 
 ## 0.14.0
 

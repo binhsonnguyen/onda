@@ -686,7 +686,7 @@ describe('session', () => {
     seed({ [one.url]: { session: session('old', 0) } })
     const { code, stdout, stderr } = await onda('session', 'show')
     expect(code).toBe(2)
-    expect(sessions()).toEqual({ [one.url]: {} })
+    expect(sessions()).toEqual({ [one.url]: { ended: true } })
     expect(stdout + stderr).not.toContain('old')
   })
 
@@ -696,7 +696,7 @@ describe('session', () => {
     const one = await stub({ 'POST /api/v1/session/renew': () => refusal('unauthenticated', 401) })
     seed({ [one.url]: { session: session('old', 0), pending: waiting } })
     expect((await onda('session', 'show')).code).toBe(2)
-    expect(sessions()).toEqual({ [one.url]: { pending: waiting } })
+    expect(sessions()).toEqual({ [one.url]: { ended: true, pending: waiting } })
   })
 
   it('keeps a waiting pairing on sign-out', async () => {
@@ -745,7 +745,7 @@ describe('session', () => {
   })
 
   it.each([
-    ['a refused sign-in', {}],
+    ['a refused sign-in', { ended: true }],
     ['an expired pairing', { pending: { ...waiting, expiresAt: new Date(0).toISOString() } }],
   ])('removes the entry of %s without asking the installation', async (_, entry) => {
     const one = await stub()
@@ -755,6 +755,27 @@ describe('session', () => {
     expect(out).toEqual({ status: 'signed_out', address: one.url })
     expect((await onda('session', 'list')).out).toEqual([])
     expect(one.seen).toEqual([])
+  })
+
+  const expired = { ...waiting, expiresAt: new Date(0).toISOString() }
+
+  it.each([
+    ['an expired pairing beside it', { session: session('a'), pending: expired }, 0],
+    ['a renewal that is refused', { session: session('a', 0), pending: expired }, 2],
+  ])('takes the address off the list on sign-out with %s', async (_, entry, exit) => {
+    const one = await stub({
+      'POST /api/v1/session/end': () => data({}),
+      'POST /api/v1/session/renew': () => refusal('unauthenticated', 401),
+    })
+    seed({ [one.url]: entry })
+    expect((await onda('session', 'end')).code).toBe(exit)
+    expect(sessions()).toEqual({})
+  })
+
+  it('does not bring a signed-out address back when the waiting code goes', async () => {
+    seed({ 'https://soon.example.com': { ended: true, pending: waiting } })
+    expect((await onda('session', 'end', '--at', 'https://soon.example.com')).code).toBe(2)
+    expect(sessions()).toEqual({ 'https://soon.example.com': { pending: waiting } })
   })
 
   it('keeps a live code on sign-out', async () => {
@@ -842,6 +863,37 @@ describe('session list', () => {
       'https://old.example.com': { pending: code(-60_000) },
     })
     expect(await list()).toEqual([waits('https://soon.example.com'), out('https://old.example.com')])
+  })
+
+  it.each([
+    ['declined', ['connect', 'start', '--wait', '30']],
+    ['expired', ['connect', 'finish', '--at']],
+  ])('still lists an ended connection after a new code is %s', async (how, command) => {
+    const one = await stub({
+      'POST /api/v1/session/renew': () => refusal('unauthenticated', 401),
+      'POST /api/v1/pairings': pairing(),
+      'POST /api/v1/pairings/collect': () => data({ status: 'declined' }),
+    })
+    seed({ [one.url]: { session: session('a', 0) } })
+    expect(await list()).toEqual([out(one.url)])
+    if (how === 'expired') seed({ [one.url]: { ...sessions()[one.url], pending: code(-60_000) } })
+    expect((await onda(...command, one.url)).code).toBe(1)
+    expect(await list()).toEqual([out(one.url)])
+  })
+
+  it.each([
+    ['signed out', { ended: true }],
+    ['waiting', { pending: code(600_000) }],
+  ])('needs --at when one is connected and one is %s', async (_, other) => {
+    const one = await stub({ 'GET /api/v1/session': who('Lan') })
+    seed({ [one.url]: { session: session('a') }, 'https://other.example.com': other })
+    const result = await onda('session', 'show')
+    expect(result.code).toBe(1)
+    expect(result.out).toMatchObject({
+      error: 'usage',
+      message: `Name one with --at: ${one.url}, https://other.example.com`,
+    })
+    expect(one.seen).toEqual([])
   })
 
   it('counts a sign-in the installation no longer accepts as signed out, or waiting with a live code', async () => {
