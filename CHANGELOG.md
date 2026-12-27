@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `onda session list` names every installation that the command-line tool is connected to, with the member and the status of each.
+- An agent asks which installation to use when its member is connected to several and named none.
+
 ## 0.14.0
 
 - The command-line tool opens the page that asks for the pairing code. It still shows the address and the code.

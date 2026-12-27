@@ -1,5 +1,5 @@
 import { CliError, exitCodes, invalid, signedOut, unreachable, usage } from './errors.ts'
-import { drop, read, update, type Entries, type Session } from './store.ts'
+import { read, update, type Entries, type Session } from './store.ts'
 import { version } from './version.ts'
 
 export type Operation = { method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'; path: string }
@@ -137,7 +137,8 @@ function renew(address: string, rejected?: string): Promise<Session> {
       return (entries[address]!.session = data.session)
     } catch (error) {
       if (!(error instanceof CliError) || error.exit === exitCodes.unreachable) throw error
-      drop(entries, address, 'session')
+      // The address stays, or `session list` stops naming this installation and an agent picks another.
+      delete entries[address]!.session
       throw signedOut('The sign-in ended. Connect again.')
     }
   })

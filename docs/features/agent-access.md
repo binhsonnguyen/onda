@@ -32,6 +32,17 @@ A member can connect an AI agent that they run outside Onda. The agent then work
 - A suspended or removed member cannot connect an agent.
 - The member's password and sign-in code never reach the agent.
 
+## Several installations
+
+**Built.**
+
+- The tool can be connected to several installations at the same time, with one account on each.
+- The tool lists its connections: each address, the member's name there and whether the connection works.
+- There is no current installation. With several connections, the tool refuses a task that does not name one.
+- The agent asks its member which installation to use when they did not say.
+- A connection that ended stays in the list as signed out, until the member connects again or signs out of it.
+- Signing out covers one installation and takes it off the list. The other connections stay.
+
 ## Acting as a member
 
 - The agent acts as that member. It may do what the member [may do](account-access.md#who-can-do-what), and nothing more.

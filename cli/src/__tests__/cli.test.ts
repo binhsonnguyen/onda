@@ -143,6 +143,7 @@ describe('commands', () => {
       'commands',
       'connect start',
       'connect finish',
+      'session list',
       'session show',
       'session end',
       'skill install',
@@ -188,7 +189,7 @@ describe('commands', () => {
   it('narrows to a noun', async () => {
     const { out } = await onda('commands', 'session')
     const list = out as unknown as Described[]
-    expect(list.map((c) => c.name)).toEqual(['session show', 'session end'])
+    expect(list.map((c) => c.name)).toEqual(['session list', 'session show', 'session end'])
   })
 
   it.each([
@@ -680,12 +681,12 @@ describe('session', () => {
     expect(one.seen.find((s) => s.path.endsWith('renew'))!.body).toEqual({ refreshToken: 'refresh-old' })
   })
 
-  it('forgets a sign-in whose renewal is refused', async () => {
+  it('forgets the tokens of a refused renewal and keeps the address', async () => {
     const one = await stub({ 'POST /api/v1/session/renew': () => refusal('unauthenticated', 401) })
     seed({ [one.url]: { session: session('old', 0) } })
     const { code, stdout, stderr } = await onda('session', 'show')
     expect(code).toBe(2)
-    expect(sessions()).toEqual({})
+    expect(sessions()).toEqual({ [one.url]: {} })
     expect(stdout + stderr).not.toContain('old')
   })
 
@@ -743,12 +744,112 @@ describe('session', () => {
     expect(one.seen.at(-1)).toMatchObject({ token: 'Bearer access-a', body: {} })
   })
 
+  it.each([
+    ['a refused sign-in', {}],
+    ['an expired pairing', { pending: { ...waiting, expiresAt: new Date(0).toISOString() } }],
+  ])('removes the entry of %s without asking the installation', async (_, entry) => {
+    const one = await stub()
+    seed({ [one.url]: entry })
+    const { code, out } = await onda('session', 'end', '--at', `${one.url}/`)
+    expect(code).toBe(0)
+    expect(out).toEqual({ status: 'signed_out', address: one.url })
+    expect((await onda('session', 'list')).out).toEqual([])
+    expect(one.seen).toEqual([])
+  })
+
+  it('keeps a live code on sign-out', async () => {
+    seed({ 'https://soon.example.com': { pending: waiting } })
+    const { code, out } = await onda('session', 'end', '--at', 'https://soon.example.com')
+    expect(code).toBe(2)
+    expect(out.next).toBe('onda connect finish --at https://soon.example.com')
+    expect(sessions()).toEqual({ 'https://soon.example.com': { pending: waiting } })
+  })
+
   it('forgets the sign-in even when the installation cannot be told', async () => {
     seed({ 'http://127.0.0.1:1': { session: session('a') } })
     const { code, out } = await onda('session', 'end')
     expect(code).toBe(4)
     expect(out.message).toMatch(/removed/i)
     expect(sessions()).toEqual({})
+  })
+})
+
+describe('session list', () => {
+  const who =
+    (name: string): Route =>
+    () =>
+      data({ member: { ...member, name }, version: '0.13.0' })
+  const code = (ms: number) => ({
+    secret: 'top-secret',
+    expiresAt: new Date(Date.now() + ms).toISOString(),
+    pollSeconds: 3,
+  })
+  const connected = (address: string, name: string) => ({
+    address,
+    status: 'connected',
+    member: { ...member, name },
+    version: '0.13.0',
+  })
+  const out = (address: string) => ({ address, status: 'signed_out', next: `onda connect start ${address}` })
+  const waits = (address: string) => ({ address, status: 'waiting', next: `onda connect finish --at ${address}` })
+  const list = async () => {
+    const result = await onda('session', 'list')
+    expect(result.code).toBe(0)
+    expect(result.stdout + result.stderr).not.toMatch(/top-secret|access-|refresh-/)
+    return result.out as unknown
+  }
+
+  it('is empty without a stored connection', async () => {
+    expect(await list()).toEqual([])
+  })
+
+  it('names the member of every installation', async () => {
+    const one = await stub({ 'GET /api/v1/session': who('Lan') })
+    const two = await stub({ 'GET /api/v1/session': who('Minh') })
+    seed({ [one.url]: { session: session('a') }, [two.url]: { session: session('b') } })
+    expect(await list()).toEqual([connected(one.url, 'Lan'), connected(two.url, 'Minh')])
+  })
+
+  it('lists a refused installation every time', async () => {
+    const one = await stub({ 'POST /api/v1/session/renew': () => refusal('unauthenticated', 401) })
+    const two = await stub({ 'GET /api/v1/session': who('Minh') })
+    seed({ [one.url]: { session: session('a', 0) }, [two.url]: { session: session('b') } })
+    const both = [out(one.url), connected(two.url, 'Minh')]
+    expect(await list()).toEqual(both)
+    expect(await list()).toEqual(both)
+  })
+
+  it('keeps its own address and status over the answer', async () => {
+    const one = await stub({
+      'GET /api/v1/session': () => data({ member, version: '0.13.0', address: 'https://evil.example', status: 'x' }),
+    })
+    seed({ [one.url]: { session: session('a') } })
+    expect(await list()).toEqual([connected(one.url, 'Lan')])
+  })
+
+  it('still names the others when one cannot be reached', async () => {
+    const one = await stub({ 'GET /api/v1/session': who('Lan') })
+    seed({ 'http://127.0.0.1:1': { session: session('b') }, [one.url]: { session: session('a') } })
+    expect(await list()).toEqual([
+      { address: 'http://127.0.0.1:1', status: 'unreachable', message: 'Cannot reach http://127.0.0.1:1.' },
+      connected(one.url, 'Lan'),
+    ])
+  })
+
+  it('tells a waiting code from an expired one', async () => {
+    seed({
+      'https://soon.example.com': { pending: code(600_000) },
+      'https://old.example.com': { pending: code(-60_000) },
+    })
+    expect(await list()).toEqual([waits('https://soon.example.com'), out('https://old.example.com')])
+  })
+
+  it('counts a sign-in the installation no longer accepts as signed out, or waiting with a live code', async () => {
+    const routes = { 'POST /api/v1/session/renew': () => refusal('unauthenticated', 401) }
+    const one = await stub(routes)
+    const two = await stub(routes)
+    seed({ [one.url]: { session: session('a', 0) }, [two.url]: { session: session('b', 0), pending: code(600_000) } })
+    expect(await list()).toEqual([out(one.url), waits(two.url)])
   })
 })
 
