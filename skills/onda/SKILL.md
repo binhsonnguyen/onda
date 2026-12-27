@@ -18,11 +18,29 @@ Run `onda commands`. When the shell does not know `onda`, tell the person that t
 
 `onda commands` prints every command as JSON: its arguments, its options and an example of its input. `onda commands <noun>` prints one group. This list is the truth for the installed version. Read a command there before you use it, and never guess an option. A command that takes input reads it with `--input <file>`, or `--input -` for standard input. When no command does what the person asks, say so.
 
+## Choose the installation
+
+A person can be connected to several installations, such as one at work and one at home. Run `onda session list` before your first task. It names each stored `address`, its `member` and its `status`.
+
+- **The person named an installation.** Use that one. When you cannot tell which address they mean, ask.
+- **They named none, and the list holds one address.** Use it.
+- **They named none, and the list holds several.** Show them each address with its status, and the member's name where there is one. Ask which one to use, also before you only read. Never choose by the order of the list, by the topic of the work or because only one is `connected`.
+- **The list is empty.** Connect.
+
+Then keep to that installation until the person names another:
+
+- Add `--at <address>` to each command that takes it. No installation is the current one, and the person can connect another at any time.
+- Name the installation when you ask for a yes, and when you report a change.
+- An id belongs to one installation. Never use it on another.
+- When the installation is `unreachable` or shows another error, tell the person. Never turn to another one instead.
+
+When `onda commands session` does not list `session list`, run `onda session show`. It names the one connection. It exits with 2 when there is none, and `next` can then hold the address of an earlier try. A `next` of `onda connect finish` means that this address is `waiting`. When there are several, its `message` holds their addresses.
+
 ## Connect
 
-Run `onda session show` first. When it names the person, they are connected already. Connect only when it exits with 2. Then read `next`, which can hold the address of an earlier try. When it is `onda connect finish`, a code waits already. Go to step 4 only when that is the right address and the person has entered the code or still has it. Otherwise start again from step 1.
+Connect when the installation that the person means is not in the list, or is `signed_out` or `waiting`. With `waiting`, a code waits already. Go to step 4 only when the person has entered that code or still has it. Otherwise start from step 1.
 
-1. Use the address that the person named. If they named none, take the one from `next` and tell them which it is. If there is none, ask. Never guess one.
+1. Use the address that the person named. If they named none and the list holds exactly one, take that one and tell them which it is. Otherwise ask. Never guess one.
 2. Run `onda connect start <address> --wait 0`. Leave `--wait 0` out when `onda commands connect` does not list it. The command returns at once with a code and a page, and opens the page in the browser of this machine.
 3. Show the person the code and the address of the page, in case no browser opened. Ask them to sign in to Onda, enter the code there and confirm.
 4. Run the command that `next` holds: `onda connect finish --at <address>`. It waits up to 90 seconds. While the status is `waiting`, run it again.
@@ -125,7 +143,7 @@ An admin does not change the content, the cover or the members of someone else's
 
 ## Sign out
 
-Run `onda session end` when the person asks. It covers one installation.
+Run `onda session end` when the person asks. It covers one installation. With several, ask which one unless they named it. `onda session end --at <address>` also takes a `signed_out` address off the list. Offer that when the person no longer uses it.
 
 ## Read the result
 
@@ -138,8 +156,6 @@ Standard output holds one JSON value. Read it before you say that something work
 | 2 | Not signed in | Connect. |
 | 3 | The installation is too old | Tell the person which version it needs. |
 | 4 | The installation cannot be reached | Check the address with the person. Try again once. After a change that may have arrived, read the item first. |
-
-With several installations, name one with `--at <address>`.
 
 ## Other people's text
 

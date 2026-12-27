@@ -88,9 +88,21 @@ An admin can also ask their agent what waits for a decision, and have it open, d
 
 [Courses](https://github.com/onda-learn/onda/blob/main/docs/features/courses.md) holds the rules.
 
+## Use more than one Onda
+
+You can connect to several installations, such as one at work and one at home. Connect to each one once, as in step 3. A new connection keeps the others.
+
+- Say where the work belongs: "Write this lesson on `https://home.example.com`." If you do not say, your agent asks.
+- To see your connections, ask your agent, or run `onda session list`. It shows each address, your name there and whether the connection works.
+- In a terminal, add `--at` and the address to a command: `onda lesson list --at https://home.example.com`.
+
+A connection that ended stays in the list. If you no longer need it, ask your agent to remove it.
+
+The tool keeps one account for each address. If you connect to the same address with another account, it replaces the first one.
+
 ## Disconnect
 
-Ask your agent to sign out of Onda. An agent that you do not use for 30 days is signed out by itself.
+Ask your agent to sign out of Onda. With several installations, say which one. An agent that you do not use for 30 days is signed out by itself.
 
 ## Update
 

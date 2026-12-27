@@ -6,7 +6,8 @@ import { setTimeout as sleep } from 'node:timers/promises'
 export type Session = { accessToken: string; refreshToken: string; expiresAt: string; endsAt: string }
 export type Pending = { secret: string; expiresAt: string; pollSeconds: number }
 // `collectedWith` is the hash of the pairing secret that brought the session, so a waiting command knows its own.
-export type Entry = { session?: Session; pending?: Pending; collectedWith?: string }
+// `ended` keeps a refused sign-in listed until a new one or `session end`.
+export type Entry = { session?: Session; pending?: Pending; collectedWith?: string; ended?: true }
 export type Entries = Record<string, Entry>
 
 const staleLockMs = 30_000
@@ -86,5 +87,15 @@ export const { read, update } = store<Entries>('sessions')
 /** Signing out or ending a pairing must not lose the other half of an entry. */
 export function drop(entries: Entries, address: string, key: keyof Entry) {
   delete entries[address]?.[key]
-  if (!entries[address]?.session && !entries[address]?.pending) delete entries[address]
+  const left = entries[address]
+  if (!left?.session && !left?.pending && !left?.ended) delete entries[address]
+}
+
+/** Takes the address off the list, unless a code still waits. */
+export function signOut(entries: Entries, address: string) {
+  const entry = entries[address]
+  if (!entry) return
+  delete entry.session
+  delete entry.ended
+  if (!(Date.parse(entry.pending?.expiresAt ?? '') > Date.now())) delete entries[address]
 }

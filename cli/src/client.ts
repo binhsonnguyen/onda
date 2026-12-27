@@ -1,5 +1,5 @@
 import { CliError, exitCodes, invalid, signedOut, unreachable, usage } from './errors.ts'
-import { drop, read, update, type Entries, type Session } from './store.ts'
+import { read, update, type Entries, type Session } from './store.ts'
 import { version } from './version.ts'
 
 export type Operation = { method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'; path: string }
@@ -41,7 +41,9 @@ export async function chooseAddress(at: string | undefined, kind: 'session' | 'p
   const entries = await read()
   const stored = at ? [normaliseAddress(at)] : Object.keys(entries)
   const found = stored.filter((address) => entries[address]?.[kind])
-  if (found.length > 1) throw usage(`Name one with --at: ${found.join(', ')}`)
+  // A signed-out or waiting installation still counts, or a command reaches another one unasked.
+  const choices = kind === 'session' && found.length ? stored : found
+  if (choices.length > 1) throw usage(`Name one with --at: ${choices.join(', ')}`)
   if (found[0]) return found[0]
   if (kind === 'session') throw notSignedIn(entries, stored)
   throw usage('No pairing is waiting.', 'onda connect start <address>')
@@ -137,7 +139,9 @@ function renew(address: string, rejected?: string): Promise<Session> {
       return (entries[address]!.session = data.session)
     } catch (error) {
       if (!(error instanceof CliError) || error.exit === exitCodes.unreachable) throw error
-      drop(entries, address, 'session')
+      // The address stays, or `session list` stops naming this installation and an agent picks another.
+      delete entries[address]!.session
+      entries[address]!.ended = true
       throw signedOut('The sign-in ended. Connect again.')
     }
   })

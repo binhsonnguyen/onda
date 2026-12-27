@@ -10,7 +10,7 @@ import { deviceName } from './device.ts'
 import { CliError, exitCodes, invalid, unreachable, usage } from './errors.ts'
 import { readInput } from './input.ts'
 import { installSkill } from './skill.ts'
-import { drop, read, store, update, type Pending, type Session } from './store.ts'
+import { drop, read, signOut, store, update, type Entry, type Pending, type Session } from './store.ts'
 import { sendFile, type Upload } from './upload.ts'
 
 export type Context = {
@@ -384,6 +384,18 @@ async function collectSession(address: string, pending: Pending, wait: number): 
 }
 
 async function sessionEnd({ command, options }: Context): Promise<Outcome> {
+  const named = options.at && normaliseAddress(options.at)
+  const removed =
+    named &&
+    (await update((entries) => {
+      if (!entries[named] || entries[named].session) return false
+      signOut(entries, named)
+      return !entries[named]
+    }))
+  if (removed) {
+    await forgetUploads(named)
+    return { value: { status: 'signed_out', address: named } }
+  }
   const address = await chooseAddress(options.at, 'session')
   try {
     await requireVersion(address, command.since)
@@ -395,10 +407,25 @@ async function sessionEnd({ command, options }: Context): Promise<Outcome> {
       message: `The sign-in is removed from this machine, but ${address} could not be told. ${error.message}`,
     })
   } finally {
-    await update((entries) => drop(entries, address, 'session'))
+    await update((entries) => signOut(entries, address))
     await forgetUploads(address)
   }
   return { value: { status: 'signed_out', address } }
+}
+
+async function connection(address: string, { session, pending }: Entry, operation: Operation) {
+  if (session) {
+    try {
+      return { ...(await authorised<object>(address, operation)), address, status: 'connected' }
+    } catch (error) {
+      if (!(error instanceof CliError)) throw error
+      // One bad installation must not hide the others.
+      if (error.exit !== exitCodes.signedOut) return { address, status: error.body.error, message: error.message }
+    }
+  }
+  return pending && Date.parse(pending.expiresAt) > Date.now()
+    ? { address, status: 'waiting', next: finishAt(address) }
+    : { address, status: 'signed_out', next: `onda connect start ${address}` }
 }
 
 export const commands: Command[] = [
@@ -443,6 +470,19 @@ export const commands: Command[] = [
     since: '0.13.0',
     operation: collect,
     run: connectFinish,
+  },
+  {
+    name: 'session list',
+    summary: 'Name every stored connection: the installation, the member and the status.',
+    arguments: [],
+    options: [],
+    since: '0.13.0',
+    operation: { method: 'GET', path: '/session' },
+    run: async ({ command }) => ({
+      value: await Promise.all(
+        Object.entries(await read()).map(([address, entry]) => connection(address, entry, command.operation!)),
+      ),
+    }),
   },
   {
     name: 'session show',
