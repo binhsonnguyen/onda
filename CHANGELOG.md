@@ -1,5 +1,70 @@
 # Changelog
 
+## 0.15.0
+
+- `onda session list` names every installation that the command-line tool is connected to, with the member and the status of each.
+- An agent asks which installation to use when its member is connected to several and named none.
+- A connection that ended stays in that list as signed out. `onda session end --at <address>` removes it.
+- With several addresses in the list, a command without `--at` is refused.
+
+### Upgrade notes
+
+The server does not change. No migration and no setting is new. The tool of this release also works with an installation of 0.13.0 or later.
+
+Members update the tool and the skill on their own computers. The [guide of the tool](https://github.com/onda-learn/onda/blob/v0.15.0/cli/README.md#update) holds the commands.
+
+### Tested with
+
+- Supabase CLI 3.7.0
+- Postgres 17
+
+## 0.14.0
+
+- The command-line tool opens the page that asks for the pairing code. It still shows the address and the code.
+- In a terminal, `onda connect start` waits until the member confirms. The member no longer runs a second command.
+- On a Mac, the app that started the tool comes back to the front after the member confirms.
+- Before the member confirms, Onda names the computer that the tool runs on. Afterwards it says that the member can close the page.
+- The field for the pairing code shows two groups of four letters with a dash between them, as the tool shows the code.
+- A signed-out member who opens the pairing page returns to it after the sign-in. After a first sign-in, the member opens it from the profile.
+- When the tool is not signed in, it says whether a code still waits and for which address.
+- `npx skills add onda-learn/onda` offers only the skill for members.
+
+### Upgrade notes
+
+One database migration is new. The [upgrade steps](https://github.com/onda-learn/onda/blob/v0.14.0/docs/operator-guide/upgrade-onda.md) apply it. On Vercel, use the [upgrade script](https://github.com/onda-learn/onda/blob/v0.14.0/docs/operator-guide/run-onda-on-vercel.md#upgrade). No setting is new.
+
+Members update the tool and the skill on their own computers. The [guide of the tool](https://github.com/onda-learn/onda/blob/v0.14.0/cli/README.md#update) holds the commands. The tool of 0.13.0 still works with this release, and names no computer. The new tool also works with an installation of 0.13.0.
+
+### Tested with
+
+- Supabase CLI 3.7.0
+- Postgres 17
+
+## 0.13.0
+
+- A member connects an AI agent that they run outside Onda. The agent works through a command-line tool and acts as that member. The [guide](https://github.com/onda-learn/onda/blob/v0.13.0/cli/README.md) holds the steps.
+- An author's agent writes a draft lesson, adds pictures and videos, and shares it. The author decides when to share.
+- An author's agent uploads a private video, up to 500 MB. The operator no longer adds it by hand.
+- An owner builds, arranges and publishes a course through their agent, with a cover and the course quiz.
+- An owner finds members by name, adds and removes them, and asks to open a course to everyone, all through their agent.
+- An admin approves or declines a request to open a course, features a course, and disables or enables one through their agent.
+- The screens that take a code show one slot for each character.
+
+### Upgrade notes
+
+This release has new database migrations. The [upgrade steps](https://github.com/onda-learn/onda/blob/v0.13.0/docs/operator-guide/upgrade-onda.md) apply them. On Vercel, use the [upgrade script](https://github.com/onda-learn/onda/blob/v0.13.0/docs/operator-guide/run-onda-on-vercel.md#upgrade).
+
+On your own server, check that the proxy writes the caller's address as the last entry of `X-Forwarded-For`, and that port 3000 is closed to the internet. The [installation page](https://github.com/onda-learn/onda/blob/v0.13.0/docs/operator-guide/install-onda.md#prerequisites) says why.
+
+Raise the file size limit of Supabase Storage, which starts at 50 MB. Step 7 of the [installation page](https://github.com/onda-learn/onda/blob/v0.13.0/docs/operator-guide/install-onda.md#flow) says how. Without it, Onda refuses larger videos. No setting of Onda is new.
+
+The page with database edits for courses is gone, because owners and admins manage courses through their agents. An admin can feature, disable, enable or delete a course without an active owner. Nobody can change its content, cover or members, or publish it.
+
+### Tested with
+
+- Supabase CLI 3.7.0
+- Postgres 17
+
 ## 0.12.0
 
 - Mây looks up how Onda works for each new question. Before, it could repeat an answer from before an upgrade.

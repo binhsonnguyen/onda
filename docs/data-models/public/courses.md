@@ -20,7 +20,7 @@ One ordered path through existing lessons. **Built.**
 | `status` | `text` | `text` + `CHECK`: `draft`, `published`, `unpublished`, `disabled`. Default `draft`. See [Courses](../../features/courses.md#publication-and-removal). |
 | `audience` | `text` | `text` + `CHECK`: `everyone`, `invited`. Default `invited`. |
 | `cover_file_id` | `uuid` | _Nullable._ FK to `public.files`. The cover image. |
-| `cover_preset` | `text` | _Nullable._ One of the 24 [cover keys](../../operator-guide/manage-courses.md#set-a-cover). |
+| `cover_preset` | `text` | _Nullable._ One of the 24 [cover keys](#cover-keys). |
 | `is_featured` | `boolean` | Default `false`. Whether an admin [featured the course](../../features/courses.md#featured-courses). |
 | `theme` | `text` | `text` + `CHECK`: `islands`, `mountains`, `space`. Default `space`. The artwork of the course map. |
 | `has_final_quiz` | `boolean` | Default `true`. Whether a finished course offers its [quiz](../../features/courses.md#course-quiz). |
@@ -43,21 +43,30 @@ One ordered path through existing lessons. **Built.**
 - `created_by` never changes.
 - `cover_file_id` names a file whose `purpose` is `course_cover`.
 
+## Cover keys
+
+| Collection | Keys |
+| :--- | :--- |
+| Islands | `palm`, `falls`, `beacon`, `sailboat`, `arch`, `seaplane`, `surfboard`, `pier` |
+| Mountains | `camp`, `cabin`, `summit`, `backpack`, `cable-car`, `bridge`, `compass`, `aurora` |
+| Space | `saturn`, `earth`, `mars`, `rocket`, `satellite`, `comet`, `rover`, `galaxy` |
+
 ## CRUD permissions
 
 | Operation | Who can access | Conditions |
 | :--- | :--- | :--- |
 | **Create** | Member | A draft for invited members whose `created_by` is the caller. |
 | **Read** | Creator, Admin, Member | The creator reads their course in every status. An admin reads every course. A member reads a published course whose `audience` is `everyone`, or that has them as a [course member](course-members.md). No read returns a deleted course. |
-| **Update** | Creator, Admin | The creator changes the title, description, theme, `cover_preset` and `has_final_quiz` in every status. `status`, `audience` and the request and disable columns change only through a [function](#functions). Only an admin changes `is_featured`. No member writes `cover_file_id`. |
+| **Update** | Creator, Admin | The creator changes the title, description, theme, `cover_preset` and `has_final_quiz` in every status. `status`, `audience` and the request and disable columns change only through a [function](#functions). Only an admin changes `is_featured`. `cover_file_id` changes only through a function. |
 | **Delete** | Creator, Admin | Soft delete only. |
 
 ## Functions
 
-Each function runs with its owner's right, reads the caller from the session and checks the caller's right in current rows. A refusal carries one SQLSTATE: `ON030` the course is not there for this caller in this state, `ON022` the caller has no right, `ON023` the note is not 1 to 500 characters.
+Each function runs with its owner's right, reads the caller from the session and checks the caller's right in current rows. `public.arrange_course` is the exception: it runs as the caller, and [lectures](lectures.md#notes) describes it. A refusal carries one SQLSTATE: `ON030` the course is not there for this caller in this state, `ON022` the caller has no right, `ON023` the note is not 1 to 500 characters, `ON031` the file may not be used, `ON032` the lesson cannot be placed.
 
 | Function | Run by | Does |
 | :--- | :--- | :--- |
+| `public.set_course_cover(course, preset, file)` | The owner | Sets `cover_preset` or `cover_file_id` and clears the other column, or clears both. The file is a verified `course_cover` that the caller sent, or the one that the course holds. Refuses any other with `ON031`. |
 | `public.publish_course(course)` | The owner | Moves a draft or unpublished course to `published`. |
 | `public.unpublish_course(course)` | The owner | Moves a published course to `unpublished`. |
 | `public.request_public_course(course)` | The owner | Sets `public_requested_at` of a published course for invited members. Clears an earlier decline. |
@@ -66,6 +75,8 @@ Each function runs with its owner's right, reads the caller from the session and
 | `public.courses_to_review()` | An admin | Returns the published courses for invited members whose request nobody declined, the oldest request first, with title and the owner's name. |
 | `public.disable_course(course, note)` | An admin | Moves a published or unpublished course to `disabled` and sets the disable columns. |
 | `public.enable_course(course)` | An admin | Moves a disabled course to `unpublished` and clears the disable columns. |
+| `public.course_candidates(course, search)` | The owner | Finds active members by a part of the name that Onda shows or by a whole email. Returns at most 21 rows. The server gives 20 and says whether there are more. Returns `id`, `name`, a masked `email` and `added`. |
+| `public.course_member_names(course, after_at, after_id, limit)` | The owner | Returns the `id` and `name` of the course's members and when each was added (`created_at`), the newest first. |
 | `public.join_course(course)` | A member | Adds the caller as a [course member](course-members.md) of a published course. Does nothing when they already are one. Refuses a member whom the owner removed. |
 | `public.course_preview(course)` | A member | Returns the title, the description and the owner's name of a published course. Returns nothing for any other course. |
 | `public.course_learning_counts(course)` | The owner, an admin | Returns how many members started and finished the course, and the number of [course members](course-members.md) when `audience` is `invited`. It counts the course members when `audience` is `invited`, and every member when it is `everyone`. Returns neither of the first two counts, and says so, while fewer than five members started. |
